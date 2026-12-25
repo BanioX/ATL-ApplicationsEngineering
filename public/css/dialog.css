@@ -1,0 +1,27 @@
+.dialog {
+  width: min(36rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  padding: 0;
+  border: 0;
+  border-top: 3px solid var(--ink);
+  border-radius: var(--radius);
+  background: var(--white);
+  color: var(--text);
+  box-shadow: 0 24px 64px rgb(15 42 48 / 0.35);
+}
+.dialog::backdrop { background: rgb(15 42 48 / 0.55); }
+.dialog form { display: grid; gap: 1.125rem; padding: clamp(1.25rem, 4vw, 2rem); }
+.dialog h2 { font-size: 1.5rem; }
+
+.field { display: grid; gap: 0.25rem; }
+.field label { font-weight: 600; }
+.optional { color: var(--text-quiet); font-weight: 400; }
+.field input, .field textarea { width: 100%; min-height: 2.75rem; padding: 0.5rem 0.75rem; border: 1px solid var(--silver-5); border-radius: var(--radius); background: var(--white); }
+.field textarea { resize: vertical; line-height: 1.45; }
+.field input:focus-visible, .field textarea:focus-visible { outline-offset: 0; border-color: var(--ink); }
+
+.hint { color: var(--text-quiet); font-size: var(--text-small); }
+.hint code { display: block; margin-top: 0.5rem; padding: 0.625rem 0.75rem; border-radius: var(--radius); background: var(--silver-2); color: var(--ink-deep); font: 0.8125rem/1.5 ui-monospace, Consolas, monospace; overflow-wrap: anywhere; user-select: all; }
+
+.form-error { padding: 0.625rem 0.875rem; border-radius: var(--radius); background: var(--red); color: var(--white); }
+.form-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }

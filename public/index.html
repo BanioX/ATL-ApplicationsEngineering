@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="de-CH">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mainstay</title>
+  <meta name="description" content="Bekannte Störungen, Anleitungen und Rückmeldungen für den Support">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#173c43">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/layout.css">
+  <link rel="stylesheet" href="/css/issue.css">
+  <link rel="stylesheet" href="/css/dialog.css">
+  <script type="module" src="/js/main.js"></script>
+</head>
+<body>
+  <a class="skip" href="#issue">Zur Störung springen</a>
+  <header class="bar">
+    <a class="brand" href="/" aria-label="Mainstay, Startseite">
+      <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5v19M12 2.5 2.5 21.5h19z"/></svg>
+      <span class="brand-name">Mainstay</span>
+    </a>
+    <button class="button button-silver" id="report" type="button">Störung erfassen</button>
+  </header>
+  <div class="deck">
+    <section class="board" aria-label="Störungen">
+      <form class="search" role="search" id="search-form">
+        <label for="search">Was meldet die Person?</label>
+        <input id="search" name="q" type="search" autocomplete="off" maxlength="200" spellcheck="false">
+      </form>
+      <div id="list" aria-live="polite" aria-busy="true"></div>
+    </section>
+    <main class="issue" id="issue" tabindex="-1"></main>
+  </div>
+  <footer class="status" id="status" aria-live="polite"></footer>
+  <div id="dialogs"></div>
+  <div class="toast" id="toast" role="status" hidden></div>
+  <noscript><p class="noscript">Mainstay braucht JavaScript. Bitte schalte es im Browser ein.</p></noscript>
+</body>
+</html>
