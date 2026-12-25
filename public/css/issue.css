@@ -50,6 +50,7 @@
 .versions ol { margin-top: 1.5rem; }
 .versions li { display: grid; grid-template-columns: 1.75rem minmax(0, 1fr) auto; align-items: center; gap: 0.25rem 1rem; padding: 0.875rem 0; border-top: 1px solid var(--silver-3); }
 .versions .flag { width: 1.75rem; height: 1.75rem; }
+.version-name a { color: var(--ink); text-underline-offset: 0.2em; }
 .version-name { font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 
 .message { font-size: var(--text-large); }

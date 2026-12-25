@@ -78,13 +78,22 @@ export function renderIssue(container, { issue, process, actions }) {
         historyBlock(issue))));
 }
 
+const COMMIT_URL = 'https://github.com/BanioX/ATL-ApplicationsEngineering/commit/';
+const isCommit = (revision) => /^[0-9a-f]{40}$/.test(revision);
+
+/** Führt von der laufenden Version direkt zur Änderung auf GitHub. */
+const versionName = (deployment) => h('span', { class: 'version-name' },
+  isCommit(deployment.revision)
+    ? h('a', { href: COMMIT_URL + deployment.revision, rel: 'noreferrer' }, formatVersion(deployment))
+    : formatVersion(deployment));
+
 export function renderVersions(container, deployments) {
   replaceIfChanged(container,
     h('div', { class: 'versions' },
       h('h1', {}, 'Ausgelieferte Versionen'),
       h('ol', {}, deployments.map((deployment) => h('li', {},
         flag('version'),
-        h('span', { class: 'version-name' }, formatVersion(deployment)),
+        versionName(deployment),
         h('time', { dateTime: deployment.startedAt }, formatDateTime(deployment.startedAt)))))));
 }
 
