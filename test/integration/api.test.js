@@ -1,11 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ensureSchema, listDeployments, recordDeployment } from '../../src/db.js';
+import { setTimeout as wait } from 'node:timers/promises';
+import { ensureSchema, inTransaction, listDeployments, recordDeployment } from '../../src/db.js';
 import { sample, skip, startTestApp } from './helpers.js';
 
 test('API', { skip }, async (t) => {
   const { app, pool, send } = await startTestApp(t);
-  const create = async (patch = {}) => (await send('POST', '/api/issues', { ...sample, ...patch })).json().issue;
+  const create = async (values = {}) => (await send('POST', '/api/issues', { ...sample, ...values })).json().issue;
+  const read = async (id) => (await app.inject(`/api/issues/${id}`)).json().issue;
+  const edit = async (id, values) =>
+    send('PATCH', `/api/issues/${id}`, { ...values, updatedAt: (await read(id)).updatedAt });
 
   await t.test('meldet den Zustand und die Version', async () => {
     const response = await app.inject('/health');
@@ -43,14 +47,14 @@ test('API', { skip }, async (t) => {
     assert.equal((await move('geloest')).statusCode, 409);
     assert.equal((await move('abklaerung')).json().issue.step, 'abklaerung');
     assert.match((await move('workaround')).json().error.message, /Anleitung/);
-    await send('PATCH', `/api/issues/${id}`, { guide: ['Programm neu starten.'] });
+    await edit(id, { guide: ['Programm neu starten.'] });
     assert.equal((await move('workaround')).json().issue.step, 'workaround');
-    assert.equal((await send('PATCH', `/api/issues/${id}`, { guide: [] })).statusCode, 409);
+    assert.equal((await edit(id, { guide: [] })).statusCode, 409);
     assert.match((await move('geloest')).json().error.message, /Ursache/);
-    await send('PATCH', `/api/issues/${id}`, { cause: 'Fehlerhaftes Update' });
+    await edit(id, { cause: 'Fehlerhaftes Update' });
     const solved = (await move('geloest')).json().issue;
     assert.ok(solved.resolvedAt);
-    assert.equal((await send('PATCH', `/api/issues/${id}`, { cause: '' })).statusCode, 409);
+    assert.equal((await edit(id, { cause: '' })).statusCode, 409);
     const reopened = (await move('abklaerung')).json().issue;
     assert.equal(reopened.resolvedAt, null);
     assert.equal(reopened.events.at(-1).text, 'Störung gemeldet');
@@ -61,14 +65,14 @@ test('API', { skip }, async (t) => {
     const { id } = await create();
     const url = `/api/issues/${id}/feedback`;
     assert.equal((await send('POST', url, { helped: true, guideVersion: 1 })).statusCode, 409);
-    await send('PATCH', `/api/issues/${id}`, { guide: ['Schritt eins'] });
+    await edit(id, { guide: ['Schritt eins'] });
     await send('POST', url, { helped: false, note: 'Schritt eins ist unklar', guideVersion: 1 });
     await send('POST', url, { helped: true, note: 'wird nicht gespeichert', guideVersion: 1 });
     const flagged = (await send('POST', url, { helped: false, guideVersion: 1 })).json().issue;
     assert.equal(flagged.needsRework, true);
     assert.deepEqual(flagged.problems.map((problem) => problem.note), ['Schritt eins ist unklar']);
 
-    const reworked = (await send('PATCH', `/api/issues/${id}`, { guide: ['Klarerer Schritt'] })).json().issue;
+    const reworked = (await edit(id, { guide: ['Klarerer Schritt'] })).json().issue;
     assert.equal(reworked.needsRework, false);
     assert.equal(reworked.helped + reworked.notHelped, 0);
     const stale = await send('POST', url, { helped: true, guideVersion: 1 });
@@ -77,9 +81,25 @@ test('API', { skip }, async (t) => {
 
   await t.test('ändert nichts, wenn die Werte gleich bleiben', async () => {
     const issue = await create();
-    const same = (await send('PATCH', `/api/issues/${issue.id}`, { title: issue.title })).json().issue;
+    const same = (await edit(issue.id, { title: issue.title })).json().issue;
     assert.equal(same.events.length, 1);
     assert.equal(same.updatedAt, issue.updatedAt);
+  });
+
+  await t.test('überschreibt keine Änderungen, die jemand anders inzwischen gespeichert hat', async () => {
+    const issue = await create();
+    const url = `/api/issues/${issue.id}`;
+    await edit(issue.id, { guide: ['Neuer Schritt einer anderen Person'] });
+    const late = await send('PATCH', url, { title: 'Nur der Titel', guide: [], updatedAt: issue.updatedAt });
+    assert.equal(late.statusCode, 409);
+    assert.match(late.json().error.message, /inzwischen/);
+    assert.deepEqual((await read(issue.id)).guide, ['Neuer Schritt einer anderen Person']);
+    assert.equal((await send('PATCH', url, { title: 'Ohne Stand' })).statusCode, 400);
+  });
+
+  await t.test('lehnt Nullzeichen ab, statt einen Datenbankfehler zu melden', async () => {
+    assert.equal((await app.inject('/api/issues?q=%00')).statusCode, 400);
+    assert.equal((await send('POST', '/api/issues', { ...sample, title: 'Ein\u0000Titel' })).statusCode, 400);
   });
 
   await t.test('sucht nach allen Wörtern und behandelt Platzhalter als Text', async () => {
@@ -140,4 +160,15 @@ test('Healthcheck meldet 503, wenn die Datenbank weg ist', { skip }, async (t) =
   const list = await app.inject('/api/issues');
   assert.equal(list.statusCode, 503);
   assert.match(list.json().error.message, /Datenbank antwortet gerade nicht/);
+});
+
+test('eine abgebrochene Verbindung beendet die Transaktion, aber nicht die App', { skip }, async (t) => {
+  const { app, pool } = await startTestApp(t);
+  await assert.rejects(inTransaction(pool, async (client) => {
+    const { rows } = await client.query('SELECT pg_backend_pid() AS pid');
+    await pool.query('SELECT pg_terminate_backend($1)', [rows[0].pid]);
+    await wait(100);
+    await client.query('SELECT 1');
+  }));
+  assert.equal((await app.inject('/api/issues')).statusCode, 200);
 });

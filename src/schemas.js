@@ -1,4 +1,7 @@
-const text = (minLength, maxLength) => ({ type: 'string', minLength, maxLength, pattern: '\\S' });
+/** PostgreSQL kann das Nullzeichen nicht speichern. */
+const NO_NULL = { pattern: '^[^\\u0000]*$' };
+const text = (minLength, maxLength) => ({ type: 'string', minLength, maxLength, pattern: '\\S', allOf: [NO_NULL] });
+const optionalText = (maxLength) => ({ type: 'string', maxLength, ...NO_NULL });
 
 const FIELDS = {
   title: text(3, 120),
@@ -21,7 +24,7 @@ const params = {
 };
 
 export const listSchema = {
-  querystring: { type: 'object', properties: { q: { type: 'string', maxLength: 200 } } },
+  querystring: { type: 'object', properties: { q: optionalText(200) } },
 };
 export const readSchema = { params };
 export const createSchema = { body: body(FIELDS, Object.keys(FIELDS)) };
@@ -30,10 +33,12 @@ export const updateSchema = {
   body: {
     ...body({
       ...FIELDS,
-      cause: { type: 'string', maxLength: 1000 },
+      cause: optionalText(1000),
       guide: { type: 'array', maxItems: 20, items: text(1, 400) },
-    }, []),
-    minProperties: 1,
+      // Der Stand, den die Person beim Öffnen des Formulars gesehen hat.
+      updatedAt: { type: 'string', maxLength: 30 },
+    }, ['updatedAt']),
+    minProperties: 2,
   },
 };
 export const moveSchema = {
@@ -44,7 +49,7 @@ export const feedbackSchema = {
   params,
   body: body({
     helped: { type: 'boolean' },
-    note: { type: 'string', maxLength: 500 },
+    note: optionalText(500),
     guideVersion: { type: 'integer', minimum: 1 },
   }, ['helped', 'guideVersion']),
 };

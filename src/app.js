@@ -15,6 +15,7 @@ const PUBLIC_DIR = fileURLToPath(new URL('../public', import.meta.url));
 const BODY_LIMIT_BYTES = 32 * 1024;
 const READS_PER_MINUTE = 300;
 const WRITES_PER_MINUTE = 40;
+const HEALTH_CACHE_MS = 1_000;
 
 const CONTENT_SECURITY_POLICY = {
   useDefaults: false,
@@ -37,7 +38,8 @@ function handleError(error, request, reply) {
   }
   const statusCode = error.statusCode ?? 500;
   if (statusCode >= 500) {
-    request.log.error({ err: error, method: request.method, url: request.url }, 'Anfrage fehlgeschlagen');
+    // Nur die Route: Der Suchtext in der Adresse gehört nicht ins Log.
+    request.log.error({ err: error, method: request.method, route: request.routeOptions.url }, 'Anfrage fehlgeschlagen');
     return reply.code(503).send({
       error: { message: 'Die Datenbank antwortet gerade nicht. Bitte versuche es gleich nochmals.' },
     });
@@ -45,12 +47,22 @@ function handleError(error, request, reply) {
   return reply.code(statusCode).send({ error: { message: error.message } });
 }
 
+/** Höchstens eine Abfrage pro Sekunde, damit viele Aufrufe von /health die Datenbank nicht belasten. */
+function createDatabaseCheck(pool) {
+  let last = { at: 0, result: null };
+  return () => {
+    if (Date.now() - last.at >= HEALTH_CACHE_MS) last = { at: Date.now(), result: pool.query('SELECT 1') };
+    return last.result;
+  };
+}
+
 function registerHealth(app, { pool, config, startedAt }) {
+  const checkDatabase = createDatabaseCheck(pool);
   app.get('/health', { config: { rateLimit: false }, logLevel: 'silent' }, async (request, reply) => {
     const info = { version: config.version, revision: config.revision, startedAt };
     reply.header('cache-control', 'no-store');
     try {
-      await pool.query('SELECT 1');
+      await checkDatabase();
       return { status: 'ok', database: 'verbunden', ...info };
     } catch (error) {
       app.log.warn({ reason: error.message }, 'Healthcheck: Datenbank nicht erreichbar');

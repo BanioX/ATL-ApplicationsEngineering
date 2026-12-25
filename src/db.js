@@ -61,16 +61,24 @@ export function createPool(database, onError) {
 /** Führt mehrere Anweisungen ganz oder gar nicht aus. */
 export async function inTransaction(pool, work) {
   const client = await pool.connect();
+  // Ein Abbruch der Verbindung lässt die laufende Abfrage scheitern. Ohne diesen Handler würde er
+  // zusätzlich den App-Prozess beenden.
+  const ignoreError = () => {};
+  client.on('error', ignoreError);
+  const release = (isBroken) => {
+    client.off('error', ignoreError);
+    client.release(isBroken);
+  };
   try {
     await client.query('BEGIN');
     const result = await work(client);
     await client.query('COMMIT');
-    client.release();
+    release(false);
     return result;
   } catch (error) {
     // Bei einer abgebrochenen Verbindung scheitert auch das Zurückrollen. Dann wird sie verworfen.
     const isRolledBack = await client.query('ROLLBACK').then(() => true, () => false);
-    client.release(!isRolledBack);
+    release(!isRolledBack);
     throw error;
   }
 }

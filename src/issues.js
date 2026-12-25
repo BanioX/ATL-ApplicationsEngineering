@@ -96,9 +96,12 @@ function describeChanges(before, after) {
 }
 
 /** Eine geänderte Anleitung bekommt eine neue Version. Ihre Rückmeldungen beginnen damit bei null. */
-export async function updateIssue(pool, id, patch) {
+export async function updateIssue(pool, id, { updatedAt, ...patch }) {
   await inTransaction(pool, async (client) => {
     const before = await readIssue(client, id, { lock: true });
+    if (before.updatedAt.toISOString() !== updatedAt) {
+      throw new IssueError(409, 'Jemand hat diese Störung inzwischen geändert. Kopiere deine Eingaben, schliesse das Formular und bearbeite den neuen Stand.');
+    }
     const after = { ...before, ...patch };
     if (before.step === 'workaround' && after.guide.length === 0) {
       throw new IssueError(409, 'Solange ein Workaround gilt, braucht es mindestens einen Schritt in der Anleitung.');
