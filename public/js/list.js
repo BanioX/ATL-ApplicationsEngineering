@@ -1,4 +1,4 @@
-import { h } from './dom.js';
+import { h, replaceIfChanged } from './dom.js';
 import { flag } from './flags.js';
 import { formatAge } from './format.js';
 
@@ -34,7 +34,7 @@ function emptyList(search, onReport) {
 export function renderList(container, { issues, search, selectedId, onReport }) {
   const open = issues.filter((issue) => issue.step !== 'geloest');
   const solved = issues.filter((issue) => issue.step === 'geloest');
-  container.replaceChildren(...(issues.length === 0
+  replaceIfChanged(container, ...(issues.length === 0
     ? [emptyList(search, onReport)]
     : [group('Offen', open, selectedId), group('Gelöst', solved, selectedId)].filter(Boolean)));
   container.setAttribute('aria-busy', 'false');

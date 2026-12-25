@@ -30,7 +30,8 @@
         <label for="search">Was meldet die Person?</label>
         <input id="search" name="q" type="search" autocomplete="off" maxlength="200" spellcheck="false">
       </form>
-      <div id="list" aria-live="polite" aria-busy="true"></div>
+      <p class="visually-hidden" id="hits" role="status"></p>
+      <div id="list" aria-busy="true"></div>
     </section>
     <main class="issue" id="issue" tabindex="-1"></main>
   </div>

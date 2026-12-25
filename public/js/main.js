@@ -15,9 +15,10 @@ const elements = {
   search: document.querySelector('#search'),
   status: document.querySelector('#status'),
   toast: document.querySelector('#toast'),
+  hits: document.querySelector('#hits'),
 };
 
-let state = { process: null, issues: [], selectedId: null, shown: '' };
+let state = { process: null, issues: [], selectedId: null };
 const update = (patch) => { state = { ...state, ...patch }; };
 
 const idFromHash = () => (/^#\d+$/.test(location.hash) ? Number(location.hash.slice(1)) : null);
@@ -31,18 +32,25 @@ function toast(message) {
   toastTimer = setTimeout(() => { elements.toast.hidden = true; }, TOAST_MS);
 }
 
-/** Führt eine Änderung aus und fragt bei Bedarf zuerst nach dem Schreibcode. */
+/** Speichert eine Änderung. Gilt der Schreibcode nicht mehr, fragt sie nach dem neuen. */
+async function save(method, path, body) {
+  try {
+    return await api.write(method, path, body);
+  } catch (error) {
+    if (error.status !== 401) throw error;
+    api.clearCode();
+    if (!(await askForCode())) throw error;
+    return save(method, path, body);
+  }
+}
+
+/** Fragt beim ersten Mal nach dem Schreibcode und führt dann die Aktion aus. */
 async function withCode(action) {
   if (api.getCode() === '' && !(await askForCode())) return;
   try {
     await action();
   } catch (error) {
-    if (error.status !== 401) {
-      toast(error.message);
-      return;
-    }
-    api.clearCode();
-    if (await askForCode()) await withCode(action);
+    toast(error.message);
   }
 }
 
@@ -53,22 +61,18 @@ async function showList() {
   const labels = new Map(state.process.steps.map((step) => [step.id, step.label]));
   update({ issues: issues.map((issue) => ({ ...issue, stepLabel: labels.get(issue.step) })) });
   renderList(elements.list, { issues: state.issues, search, selectedId: state.selectedId, onReport: report });
+  const hits = search === '' ? '' : `${issues.length} Treffer`;
+  if (elements.hits.textContent !== hits) elements.hits.textContent = hits;
 }
 
-/** Zeichnet nur neu, wenn sich etwas geändert hat. So bleibt der Fokus beim Auffrischen erhalten. */
 function drawIssue(issue) {
-  const fingerprint = JSON.stringify(issue);
-  if (fingerprint === state.shown) return;
-  update({ shown: fingerprint });
   document.title = `${issue.title} – Mainstay`;
   renderIssue(elements.issue, { issue, process: state.process, actions: actionsFor(issue) });
 }
 
 async function drawVersions() {
   const deployments = await api.readDeployments();
-  const fingerprint = JSON.stringify(deployments);
-  if (state.selectedId !== null || fingerprint === state.shown) return;
-  update({ shown: fingerprint });
+  if (state.selectedId !== null) return;
   document.title = 'Mainstay';
   renderVersions(elements.issue, deployments);
 }
@@ -84,7 +88,6 @@ async function showIssue() {
     if (state.selectedId === id) drawIssue(issue);
   } catch (error) {
     if (error.status !== 404) throw error;
-    update({ shown: '' });
     renderMessage(elements.issue, error.message);
   }
 }
@@ -113,24 +116,24 @@ async function refresh() {
   }
 }
 
+/** Die Änderung ist gespeichert. Scheitert nur das Auffrischen, darf das nicht wie ein Fehler beim Speichern aussehen. */
 async function afterWrite(issue) {
   if (state.selectedId === issue.id) drawIssue(issue);
-  await showList();
+  await refresh();
 }
 
 function report(title = '') {
   withCode(() => openCreateForm(title.slice(0, 120), async (values) => {
-    const issue = await api.write('POST', '/api/issues', values);
+    const issue = await save('POST', '/api/issues', values);
     elements.search.value = '';
     location.hash = String(issue.id);
-    await showList();
   }));
 }
 
 function actionsFor(issue) {
   const path = `/api/issues/${issue.id}`;
   const sendFeedback = async (feedback) => {
-    const updated = await api.write('POST', `${path}/feedback`, { ...feedback, guideVersion: issue.guideVersion });
+    const updated = await save('POST', `${path}/feedback`, { ...feedback, guideVersion: issue.guideVersion });
     await afterWrite(updated);
     toast('Danke, die Rückmeldung ist gespeichert.');
   };
@@ -144,10 +147,10 @@ function actionsFor(issue) {
       }
     },
     onEdit: () => withCode(() => openEditForm(issue, async (values) => {
-      await afterWrite(await api.write('PATCH', path, values));
+      await afterWrite(await save('PATCH', path, { ...values, updatedAt: issue.updatedAt }));
     })),
     onMove: (step) => withCode(async () => {
-      await afterWrite(await api.write('POST', `${path}/step`, { step }));
+      await afterWrite(await save('POST', `${path}/step`, { step }));
     }),
     onFeedback: (helped) => withCode(async () => {
       if (helped) await sendFeedback({ helped });
@@ -157,7 +160,7 @@ function actionsFor(issue) {
 }
 
 function select() {
-  update({ selectedId: idFromHash(), shown: '' });
+  update({ selectedId: idFromHash() });
   document.body.classList.toggle('has-issue', state.selectedId !== null);
   refresh().then(() => { if (state.selectedId !== null) elements.issue.focus({ preventScroll: true }); });
   window.scrollTo({ top: 0 });

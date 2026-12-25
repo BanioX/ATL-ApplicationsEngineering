@@ -1,4 +1,4 @@
-import { h } from './dom.js';
+import { h, replaceIfChanged } from './dom.js';
 import { flag } from './flags.js';
 import { formatAge, formatDateTime, formatHelped, formatVersion } from './format.js';
 
@@ -60,7 +60,7 @@ const historyBlock = (issue) => h('section', { class: 'history' },
 
 export function renderIssue(container, { issue, process, actions }) {
   const step = process.steps.find((candidate) => candidate.id === issue.step);
-  container.replaceChildren(
+  replaceIfChanged(container,
     h('a', { class: 'back', href: '#' }, 'Alle Störungen'),
     hoist(process.steps, issue.step),
     h('div', { class: 'issue-head' },
@@ -79,7 +79,7 @@ export function renderIssue(container, { issue, process, actions }) {
 }
 
 export function renderVersions(container, deployments) {
-  container.replaceChildren(
+  replaceIfChanged(container,
     h('div', { class: 'versions' },
       h('h1', {}, 'Ausgelieferte Versionen'),
       h('ol', {}, deployments.map((deployment) => h('li', {},
@@ -89,7 +89,7 @@ export function renderVersions(container, deployments) {
 }
 
 export function renderMessage(container, message) {
-  container.replaceChildren(
+  replaceIfChanged(container,
     h('a', { class: 'back', href: '#' }, 'Alle Störungen'),
     h('p', { class: 'message' }, message));
 }

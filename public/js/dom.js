@@ -20,3 +20,17 @@ export function svg(tag, attributes = {}, ...children) {
   element.append(...children);
   return element;
 }
+
+const focusKey = (element) => element.getAttribute('href') ?? element.textContent;
+
+/** Ersetzt den Inhalt nur, wenn er anders aussieht, und behält dabei den Tastaturfokus. */
+export function replaceIfChanged(container, ...children) {
+  const next = h('div', {}, ...children);
+  if (next.innerHTML === container.innerHTML) return;
+  const focused = container.contains(document.activeElement) && document.activeElement !== container
+    ? focusKey(document.activeElement) : null;
+  container.replaceChildren(...next.childNodes);
+  if (focused === null) return;
+  [...container.querySelectorAll('a, button')]
+    .find((element) => focusKey(element) === focused)?.focus({ preventScroll: true });
+}

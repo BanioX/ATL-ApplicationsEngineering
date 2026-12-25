@@ -61,6 +61,7 @@ p, li { text-wrap: pretty; overflow-wrap: anywhere; }
 button, input, textarea { font: inherit; color: inherit; }
 
 [hidden] { display: none !important; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 :focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 
