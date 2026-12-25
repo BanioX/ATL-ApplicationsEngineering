@@ -1,0 +1,129 @@
+# Start bei einer Drittperson:   docker compose up -d
+# Betrieb auf dem Laptop:         .env.example nach .env kopieren, dann docker compose up -d
+name: mainstay
+
+services:
+  # Erzeugt beim ersten Start zufällige Geheimnisse und beendet sich. Vorhandene bleiben unverändert.
+  secrets:
+    image: postgres:18.7-alpine
+    network_mode: none
+    entrypoint: ["/bin/sh", "-euc"]
+    command:
+      - |
+        cd /run/mainstay
+        umask 077
+        erzeuge() {
+          if [ ! -s "$$1" ]; then
+            tr -dc 'a-hjkmnp-z2-9' < /dev/urandom | head -c "$$2" > "$$1.neu"
+            mv "$$1.neu" "$$1"
+            echo "$$1 neu erzeugt"
+          fi
+          chown 1000:1000 "$$1"
+          chmod 400 "$$1"
+        }
+        erzeuge db_passwort 40
+        erzeuge schreibcode 16
+    volumes:
+      - secrets:/run/mainstay
+
+  db:
+    image: postgres:18.7-alpine
+    restart: unless-stopped
+    depends_on:
+      secrets:
+        condition: service_completed_successfully
+    environment:
+      POSTGRES_DB: mainstay
+      POSTGRES_USER: mainstay
+      POSTGRES_PASSWORD_FILE: /run/mainstay/db_passwort
+    volumes:
+      - db_data:/var/lib/postgresql
+      - secrets:/run/mainstay:ro
+    networks: [intern]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "mainstay", "-d", "mainstay"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 20s
+
+  app:
+    image: ghcr.io/baniox/mainstay:${MAINSTAY_TAG:-1.0.0}
+    restart: unless-stopped
+    init: true
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_HOST: db
+      DB_PASSWORD_FILE: /run/mainstay/db_passwort
+      WRITE_CODE_FILE: /run/mainstay/schreibcode
+    volumes:
+      - secrets:/run/mainstay:ro
+    ports:
+      # Nur auf diesem Rechner erreichbar. Nach aussen führt allein der Tunnel.
+      - "127.0.0.1:${MAINSTAY_PORT:-8042}:8080"
+    networks: [intern, aussen]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    labels:
+      com.centurylinklabs.watchtower.enable: "true"
+      com.centurylinklabs.watchtower.scope: mainstay
+
+  # Die folgenden drei Dienste laufen nur mit dem Profil «betrieb».
+  tunnel:
+    image: cloudflare/cloudflared:2026.12.2
+    profiles: [betrieb]
+    restart: unless-stopped
+    command: tunnel --no-autoupdate --url http://app:8080
+    networks: [aussen]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  updater:
+    image: nickfedor/watchtower:1.26.0
+    profiles: [betrieb]
+    restart: unless-stopped
+    environment:
+      WATCHTOWER_SCOPE: mainstay
+      WATCHTOWER_LABEL_ENABLE: "true"
+      WATCHTOWER_POLL_INTERVAL: "60"
+      WATCHTOWER_CLEANUP: "true"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks: [aussen]
+    labels:
+      com.centurylinklabs.watchtower.scope: mainstay
+
+  backup:
+    image: postgres:18.7-alpine
+    profiles: [betrieb]
+    restart: unless-stopped
+    init: true
+    depends_on:
+      db:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "/scripts/backup.sh"]
+    environment:
+      PGHOST: db
+      PGUSER: mainstay
+      PGDATABASE: mainstay
+    volumes:
+      - ./scripts:/scripts:ro
+      - ./backups:/backups
+      - secrets:/run/mainstay:ro
+    networks: [intern]
+    security_opt: ["no-new-privileges:true"]
+
+networks:
+  # Ohne Weg ins Internet. Der Tunnel kommt nicht an die Datenbank heran.
+  intern:
+    internal: true
+  aussen:
+
+volumes:
+  db_data:
+  secrets:

@@ -1,0 +1,8 @@
+# Baut die App aus dem lokalen Code, statt das Image von ghcr.io zu holen:
+# docker compose -f compose.yaml -f compose.build.yaml up -d --build
+services:
+  app:
+    image: mainstay:lokal
+    build: .
+    labels:
+      com.centurylinklabs.watchtower.enable: "false"
