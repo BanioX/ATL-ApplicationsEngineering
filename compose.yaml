@@ -2,6 +2,11 @@
 # Betrieb auf dem Laptop:         .env.example nach .env kopieren, dann docker compose up -d
 name: mainstay
 
+# Ohne Grenze würden die Logs mit der Zeit die Festplatte füllen.
+x-logs: &logs
+  driver: json-file
+  options: { max-size: 10m, max-file: "3" }
+
 services:
   # Erzeugt beim ersten Start zufällige Geheimnisse und beendet sich. Vorhandene bleiben unverändert.
   secrets:
@@ -31,6 +36,7 @@ services:
   db:
     image: postgres:18.7-alpine
     restart: unless-stopped
+    logging: *logs
     depends_on:
       secrets:
         condition: service_completed_successfully
@@ -54,6 +60,7 @@ services:
   app:
     image: ghcr.io/baniox/mainstay:${MAINSTAY_TAG:-1.0.0}
     restart: unless-stopped
+    logging: *logs
     init: true
     depends_on:
       db:
@@ -80,6 +87,7 @@ services:
     image: cloudflare/cloudflared:2026.12.2@sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4
     profiles: [betrieb]
     restart: unless-stopped
+    logging: *logs
     command: tunnel --no-autoupdate --url http://app:8080
     networks: [aussen]
     read_only: true
@@ -91,6 +99,7 @@ services:
     image: nickfedor/watchtower:1.26.0@sha256:d73802645e00afd97d38318b2405879a1f6b44824f415bc72ffa03c06c8b1d05
     profiles: [betrieb]
     restart: unless-stopped
+    logging: *logs
     environment:
       WATCHTOWER_SCOPE: mainstay
       WATCHTOWER_LABEL_ENABLE: "true"
@@ -106,6 +115,7 @@ services:
     image: postgres:18.7-alpine
     profiles: [betrieb]
     restart: unless-stopped
+    logging: *logs
     init: true
     depends_on:
       db:
