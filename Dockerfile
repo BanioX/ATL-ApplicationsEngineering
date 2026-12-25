@@ -1,12 +1,12 @@
 # syntax=docker/dockerfile:1
 # Abhängigkeiten auf der Plattform des Build-Rechners installieren. Sie sind reines JavaScript
 # und passen darum für amd64 und arm64.
-FROM --platform=$BUILDPLATFORM node:24-alpine AS dependencies
+FROM --platform=$BUILDPLATFORM node:26-alpine AS dependencies
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts
 
-FROM node:24-alpine
+FROM node:26-alpine
 LABEL org.opencontainers.image.title="Mainstay" \
       org.opencontainers.image.description="Bekannte Störungen, Anleitungen und Rückmeldungen für den Support" \
       org.opencontainers.image.source="https://github.com/BanioX/ATL-ApplicationsEngineering"
