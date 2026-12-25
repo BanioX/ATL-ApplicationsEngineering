@@ -8,7 +8,7 @@ Mainstay sagt dem Support bei jeder bekannten Störung, was zu tun ist: welchen 
 
 ## Starten
 
-Es braucht nur Docker. Die Datei [compose.yaml](compose.yaml) holt das fertige Image `ghcr.io/baniox/mainstay` in einer festen Version.
+Es braucht nur Docker mit Compose ab Version 2.24. Die Datei [compose.yaml](compose.yaml) holt das fertige Image `ghcr.io/baniox/mainstay` in einer festen Version.
 
 ```bash
 git clone https://github.com/BanioX/ATL-ApplicationsEngineering.git
@@ -38,7 +38,7 @@ flowchart LR
   subgraph laptop[Laptop mit Docker]
     tunnel[tunnel] --> app[app]
     app --> db[(db)]
-    db --- daten[/Volume db_data/]
+    db --- daten[/Volume daten/]
     backup[backup] --> db
     updater[updater] -.startet neu.-> app
   end
@@ -53,7 +53,7 @@ flowchart LR
 | :--- | :--- |
 | `secrets` | erzeugt beim ersten Start Datenbankpasswort und Schreibcode in ein Volume und beendet sich |
 | `app` | Node.js mit Fastify, liefert Oberfläche und API |
-| `db` | PostgreSQL, Daten im Volume `db_data`, vom Internet getrennt |
+| `db` | PostgreSQL, Daten im Volume `daten`, vom Internet getrennt |
 | `tunnel` | Cloudflare Quick Tunnel, macht die App ohne offenen Port öffentlich |
 | `updater` | Watchtower, holt neue Images von `main` |
 | `backup` | sichert die Datenbank täglich nach `backups/` |
@@ -68,7 +68,7 @@ npm run check                                                            # Lint 
 docker compose -f compose.yaml -f compose.build.yaml up -d --build       # App aus dem lokalen Code
 ```
 
-Die Integrationstests brauchen eine PostgreSQL-Datenbank:
+Die Integrationstests brauchen eine PostgreSQL-Datenbank (Befehle für Bash):
 
 ```bash
 docker run -d --rm --name mainstay-test -e POSTGRES_HOST_AUTH_METHOD=trust -p 127.0.0.1:55432:5432 postgres:18.7-alpine

@@ -6,8 +6,8 @@
 2. `docker compose up -d` startet zusätzlich `tunnel`, `updater` und `backup`.
 3. Öffentliche Adresse anzeigen:
 
-   ```bash
-   docker compose logs tunnel | grep trycloudflare.com
+   ```powershell
+   docker compose logs tunnel | Select-String trycloudflare.com
    ```
 
 Die Adresse gehört zu einem Quick Tunnel. Sie bleibt gleich, solange der Container `tunnel` läuft, und ändert sich nach jedem Neustart dieses Containers oder des Laptops.
@@ -22,7 +22,7 @@ Der `updater` tauscht nur das Image der App. Änderungen an `compose.yaml` oder 
 
 ## Zurück auf eine frühere Version
 
-In `.env` eine feste Version eintragen, zum Beispiel `MAINSTAY_TAG=1.0.0` oder `MAINSTAY_TAG=sha-<commit>`, und `docker compose up -d` ausführen. Zu einem festen Tag erscheint kein neues Image, darum bleibt die App auf diesem Stand. Mit `latest` folgt sie wieder `main`.
+In `.env` eine feste Version eintragen, zum Beispiel `MAINSTAY_TAG=1.0.0` oder `MAINSTAY_TAG=sha-1a2b3c4` (die ersten sieben Zeichen des Commits), und `docker compose up -d` ausführen. Zu einem festen Tag erscheint kein neues Image, darum bleibt die App auf diesem Stand. Mit `latest` folgt sie wieder `main`.
 
 ## Sicherung zurückspielen
 
