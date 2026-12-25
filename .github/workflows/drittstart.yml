@@ -1,0 +1,38 @@
+# Startet die abgegebene Version auf einem fremden, leeren Rechner genau nach README.
+# Ohne Rechte und ohne Anmeldung: So sieht es auch eine Drittperson.
+name: Drittstart
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  start:
+    name: Start auf einem leeren Rechner
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Klonen und starten
+        run: |
+          date
+          uname -m
+          git clone https://github.com/BanioX/ATL-ApplicationsEngineering.git
+          cd ATL-ApplicationsEngineering
+          docker compose up -d --quiet-pull
+      - name: Healthcheck abwarten
+        working-directory: ATL-ApplicationsEngineering
+        run: |
+          curl --silent --show-error --fail --retry 30 --retry-delay 2 --retry-all-errors http://localhost:8042/health
+          docker compose ps --all
+      - name: Beispiele laden und nach Neustart wiederfinden
+        working-directory: ATL-ApplicationsEngineering
+        run: |
+          docker compose exec -T app node src/beispiele.js
+          curl --silent --fail http://localhost:8042/api/issues > vorher.json
+          docker compose down
+          docker compose up -d
+          curl --silent --fail --retry 30 --retry-delay 2 --retry-all-errors --output /dev/null http://localhost:8042/health
+          curl --silent --fail http://localhost:8042/api/issues > nachher.json
+          cmp vorher.json nachher.json
+          echo "Störungen nach dem Neustart unverändert: $(jq '.issues | length' nachher.json)"

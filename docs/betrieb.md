@@ -12,6 +12,8 @@
 
 Die Adresse gehört zu einem Quick Tunnel. Sie bleibt gleich, solange der Container `tunnel` läuft, und ändert sich nach jedem Neustart dieses Containers oder des Laptops.
 
+Im Standby ist die App offline. Für eine Vorführung den Laptop ans Netzteil hängen und den Standby in den Energieoptionen ausschalten.
+
 ## Automatische Auslieferung
 
 Ein Push auf `main` startet GitHub Actions. Sind alle Prüfungen grün, liegt das neue Image als `latest` auf ghcr.io. Der Dienst `updater` fragt jede Minute nach und startet nur die App neu. Datenbank und Tunnel laufen weiter.

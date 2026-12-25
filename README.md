@@ -78,6 +78,8 @@ docker stop mainstay-test
 
 Jeder Pull Request durchläuft vier Prüfungen: Lint und Tests, Suche nach Geheimnissen in der ganzen Git-Historie, Schwachstellen in den Paketen und ein Probestart des Images mit leerer Datenbank. Erst ein Push auf `main` veröffentlicht ein neues Image.
 
+Der Workflow «Drittstart» startet die abgegebene Version auf einem leeren Rechner von GitHub, genau nach der Anleitung oben. Er wird unter Actions von Hand ausgelöst.
+
 ## Herkunft
 
 Das Projekt entstand als Anwendungs-Transferleistung im Modul Applications Engineering an der HFWI. Code und Texte wurden mit Claude Code (Anthropic) erstellt. Die Schrift [Archivo](public/fonts/OFL.txt) steht unter der SIL Open Font License.
